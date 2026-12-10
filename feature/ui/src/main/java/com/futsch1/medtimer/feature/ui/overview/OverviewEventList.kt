@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.futsch1.medtimer.core.datastore.PreferencesDataSource
 import com.futsch1.medtimer.core.domain.model.ReminderType
+import com.futsch1.medtimer.core.ui.floatingNavBarInset
 import com.futsch1.medtimer.core.ui.list.SelectionListController
 import com.futsch1.medtimer.core.ui.preview.MedTimerPreview
 import com.futsch1.medtimer.core.ui.rememberMedicineIcon
@@ -95,6 +96,7 @@ fun OverviewEventList(
     relativeTimeMinute: Long? = null,
 ) {
     val railColor = MaterialTheme.colorScheme.primary
+    val navInset = floatingNavBarInset()
     val railAnchors = remember { mutableStateMapOf<Int, Float>() }
     var listTop by remember { mutableFloatStateOf(0f) }
     val overscrollEffect = rememberOverscrollEffect()
@@ -109,7 +111,7 @@ fun OverviewEventList(
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(EVENT_SPACING),
-        contentPadding = PaddingValues(bottom = FAB_CLEARANCE),
+        contentPadding = PaddingValues(bottom = FAB_CLEARANCE + navInset),
         overscrollEffect = overscrollEffect?.withoutVisualEffect(),
         cacheWindow = cacheWindow,
         modifier = modifier

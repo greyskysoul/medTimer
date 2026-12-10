@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +31,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.futsch1.medtimer.core.domain.model.ReminderType
 import com.futsch1.medtimer.core.ui.component.MedicineSwatch
 import com.futsch1.medtimer.core.ui.component.SelectableCard
+import com.futsch1.medtimer.core.ui.component.glassCardColor
 import com.futsch1.medtimer.core.ui.preview.MedTimerPreview
 import com.futsch1.medtimer.core.ui.theme.MedTimerTheme
 import com.futsch1.medtimer.feature.ui.overview.actions.Actions
@@ -105,7 +107,18 @@ fun OverviewEventItem(
             onClick = onClick,
             onToggleSelection = onToggleSelection,
             onEnterSelectionMode = onEnterSelectionMode,
-            colors = CardDefaults.cardColors(containerColor = containerColor),
+            colors = CardDefaults.cardColors(
+                containerColor = containerColor,
+                // The event cards use a custom translucent container, so contentColorFor() cannot
+                // resolve it; make the dark/light text colour explicit instead of inheriting black.
+                contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = RoundedCornerShape(24.dp),
             modifier = Modifier
                 .testTag(OverviewTestTags.EVENT_CARD)
         ) {
@@ -212,5 +225,5 @@ private fun OverviewEventItemPreviewBase(color: Int?, isSelected: Boolean, withI
 @Composable
 private fun eventContainerColor(isSelected: Boolean) =
     if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-    else MaterialTheme.colorScheme.surfaceContainer
+    else glassCardColor()
 

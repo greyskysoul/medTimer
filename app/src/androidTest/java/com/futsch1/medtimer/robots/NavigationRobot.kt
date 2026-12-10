@@ -6,8 +6,8 @@ import com.futsch1.medtimer.NavTestTags
 /**
  * The bottom navigation. Tapping Overview while it is already shown resets its day to today.
  *
- * The tabs are the one place still selected by tag: NavigationSuiteScaffold exposes no modifier for
- * the bar itself, so there is no container to scope their names to.
+ * The tabs are selected by tag: the floating bar and the rail are different containers, so each item
+ * carries its own tag instead of living in a shared navigation container to scope them to.
  */
 class NavigationRobot(private val ui: ComposeUi) {
 

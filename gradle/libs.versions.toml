@@ -61,6 +61,9 @@ kotlinx-coroutines = "1.11.0"
 compose-bom = "2026.11.01"
 vico = "3.4.0"
 kotlinx-collections-immutable = "0.5.2"
+# Apache-2.0 Compose liquid-glass backdrop; same Compose/Kotlin line as the project.
+backdrop = "2.0.1"
+kyant-shapes = "1.2.1"
 # Compose Compiler Gradle plugin — must match the Kotlin compiler used by the build.
 kotlin-compose-compiler = "2.4.21"
 
@@ -94,6 +97,8 @@ icondialog = { module = "com.maltaisn:icondialog", version.ref = "icondialog" }
 flexbox = { module = "com.google.android.flexbox:flexbox", version.ref = "flexbox" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+kyant-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
+kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyant-shapes" }
 
 # Espresso (used both as implementation and androidTest)
 espresso-idling-resource = { module = "androidx.test.espresso:espresso-idling-resource", version.ref = "espresso" }

@@ -1,0 +1,13 @@
+medTimer
+Copyright (c) 2024 Florian Fetz
+
+This product includes software developed by Kyant (https://github.com/Kyant0):
+
+- Backdrop (formerly AndroidLiquidGlass), Apache License 2.0
+  https://github.com/Kyant0/AndroidLiquidGlass
+- Shapes, Apache License 2.0
+  https://github.com/Kyant0/Shapes
+
+The floating navigation dock is adapted from the Apache-2.0 Backdrop catalog example
+(`LiquidBottomTabs`, `LiquidBottomTab`, and its interaction utilities). The full license text
+is in docs/third-party/backdrop-apache-2.0.txt.

@@ -56,7 +56,9 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".debug"
+            // Default keeps the established id used by CI; a command-line override installs the
+            // redesign next to a store build under its own package name.
+            applicationIdSuffix = providers.gradleProperty("debugApplicationIdSuffix").getOrElse(".debug")
             versionNameSuffix = "-debug"
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
@@ -217,6 +219,8 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.ui.viewbinding)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.webkit)

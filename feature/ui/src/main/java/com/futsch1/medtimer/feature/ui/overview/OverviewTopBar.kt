@@ -14,6 +14,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -70,7 +71,11 @@ fun OverviewTopBar(
                 onSelectionAction = onSelectionAction,
             )
         } else {
-            MedTimerTopAppBar(title = title, actions = actions)
+            MedTimerTopAppBar(
+                title = title,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                actions = actions,
+            )
         }
     }
 }

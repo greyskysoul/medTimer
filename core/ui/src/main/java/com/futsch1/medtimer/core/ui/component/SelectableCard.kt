@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ fun SelectableCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    shape: Shape = CardDefaults.shape,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
@@ -43,9 +45,10 @@ fun SelectableCard(
     Card(
         colors = colors,
         elevation = elevation,
+        shape = shape,
         modifier = modifier
             .fillMaxWidth()
-            .border(width = 3.dp, color = borderColor, shape = CardDefaults.shape)
+            .border(width = 3.dp, color = borderColor, shape = shape)
             .combinedClickable(
                 onClick = { if (isInSelectionMode) onToggleSelection() else onClick() },
                 onLongClick = {

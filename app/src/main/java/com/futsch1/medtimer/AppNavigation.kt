@@ -1,14 +1,24 @@
 package com.futsch1.medtimer
 
 import android.graphics.Rect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -22,21 +32,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidViewBinding
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.fragment.NavHostFragment
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
+import com.futsch1.medtimer.core.ui.FloatingNavLayout
 import com.futsch1.medtimer.databinding.ContentMainBinding
-import com.futsch1.medtimer.core.ui.R as CoreUiR
-import com.futsch1.medtimer.feature.ui.R as FeatureUiR
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * Brings the focused View back into view once the content has shrunk above the keyboard. Below API 30 the
@@ -58,8 +71,8 @@ private fun KeepFocusedViewAboveKeyboard() {
 }
 
 /**
- * The nav items are the only selectors with no container to scope them to: NavigationSuiteScaffold
- * exposes no modifier for the bar or rail itself, so each item stays addressable by its own tag.
+ * Nav items are addressed by tag in both layouts: the floating bar and the rail render their own
+ * items, so each item stays addressable by its own tag.
  */
 object NavTestTags {
     const val OVERVIEW = "nav_overview"
@@ -80,39 +93,6 @@ fun navSuiteType(windowAdaptiveInfo: WindowAdaptiveInfo): NavigationSuiteType =
         NavigationSuiteType.NavigationBar
     }
 
-private data class TopLevelNavItem(
-    val destinationId: Int,
-    val iconRes: Int,
-    val labelRes: Int,
-    val descriptionRes: Int,
-    val testTag: String,
-)
-
-// Tab order for the bar and rail. Destination ids come from the nav graph in :feature:ui.
-private val NAV_ITEMS = listOf(
-    TopLevelNavItem(
-        FeatureUiR.id.overviewTab,
-        CoreUiR.drawable.calendar_event,
-        CoreUiR.string.tab_overview,
-        CoreUiR.string.overview_tab_description,
-        NavTestTags.OVERVIEW
-    ),
-    TopLevelNavItem(
-        FeatureUiR.id.medicinesTab,
-        CoreUiR.drawable.capsule,
-        CoreUiR.string.tab_medicine,
-        CoreUiR.string.medicines_tab_description,
-        NavTestTags.MEDICINES
-    ),
-    TopLevelNavItem(
-        FeatureUiR.id.statisticsTab,
-        CoreUiR.drawable.bar_chart,
-        CoreUiR.string.analysis,
-        CoreUiR.string.statistics_tab_description,
-        NavTestTags.STATISTICS
-    ),
-)
-
 private val TOP_LEVEL_IDS = NAV_ITEMS.map { it.destinationId }.toSet()
 
 /** Resolves a destination to a top-level id; child destinations return 0. */
@@ -123,6 +103,9 @@ internal fun topLevelDestinationId(destination: NavDestination): Int =
  * Top-level navigation as an adaptive bar/rail. Each destination renders its own top app bar, so the
  * shell holds nothing but the Fragment NavHost; [onContentBound] hands it back to the activity for
  * wiring. Selection follows the NavController's current destination.
+ *
+ * Phones get the floating glass pill; wider windows keep the Navigation Rail. Both host the same
+ * [NavHostContent], so the Fragment navigation graph is mounted once either way.
  */
 @Composable
 fun AppNavigationScaffold(
@@ -130,52 +113,119 @@ fun AppNavigationScaffold(
     onNavItemClick: (NavController, Int) -> Unit,
 ) {
     var navController by remember { mutableStateOf<NavController?>(null) }
-    var currentDestinationId by remember { mutableIntStateOf(0) }
+    // Start on the overview id: the destination listener only reports later changes, and the
+    // overview needs its edge-to-edge, content-behind-dock layout from the first frame.
+    var currentDestinationId by remember { mutableIntStateOf(NAV_ITEMS.first().destinationId) }
 
     val navigationSuiteType = navSuiteType(currentWindowAdaptiveInfoV2())
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            NAV_ITEMS.forEach { navItem ->
-                item(
-                    selected = currentDestinationId == navItem.destinationId,
-                    onClick = { navController?.let { onNavItemClick(it, navItem.destinationId) } },
-                    icon = {
-                        Icon(
-                            painterResource(navItem.iconRes),
-                            contentDescription = stringResource(navItem.descriptionRes)
+    // The keyboard inset shrinks the Fragment content above the keyboard so scroll containers can
+    // bring the focused field into view. It applies only while this window has focus, so a keyboard
+    // for a dialog window does not shrink the screen behind the dialog.
+    val keyboard =
+        if (LocalWindowInfo.current.isWindowFocused) WindowInsets.ime else WindowInsets(0)
+
+    if (navigationSuiteType == NavigationSuiteType.NavigationBar) {
+        val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val reservedForBar = FloatingNavLayout.Height +
+            FloatingNavLayout.TopMargin +
+            FloatingNavLayout.BottomMargin +
+            navigationBarInset
+        val colorScheme = MaterialTheme.colorScheme
+        val backdrop = rememberLayerBackdrop()
+        val overviewId = NAV_ITEMS.first().destinationId
+        Box(Modifier.fillMaxSize()) {
+            // The dock samples this layer, so the background and the Fragment content behind it
+            // are blurred/refracted instead of being painted as a separate footer strip.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(colorScheme.surfaceContainerLow),
+            ) {
+                NavHostContent(
+                    navController = navController,
+                    onNavControllerReady = { navController = it },
+                    onDestinationChanged = { currentDestinationId = it },
+                    onContentBound = onContentBound,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         )
-                    },
-                    label = { Text(stringResource(navItem.labelRes)) },
-                    modifier = Modifier.testTag(navItem.testTag),
+                        .windowInsetsPadding(keyboard)
+                        .padding(bottom = if (currentDestinationId == overviewId) 0.dp else reservedForBar),
                 )
             }
-        },
-        layoutType = navigationSuiteType,
-    ) {
-        KeepFocusedViewAboveKeyboard()
-        // NavigationSuiteScaffold already consumes the space its bar or rail occupies, so padding the
-        // full system bars here resolves to exactly the sides the content still has to avoid.
-        // The keyboard inset shrinks the Fragment content above the keyboard,
-        // so scroll containers can bring the focused field into view.
-        // The inset applies only while this window has focus.
-        // A keyboard for a dialog window must not shrink the screen behind the dialog.
-        val keyboard =
-            if (LocalWindowInfo.current.isWindowFocused) WindowInsets.ime else WindowInsets(0)
-        Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(keyboard))) {
-            AndroidViewBinding(ContentMainBinding::inflate, Modifier.weight(1f)) {
-                // The update block runs on every recomposition; set up exactly once.
-                if (navController == null) {
-                    val fragment = root.getFragment<NavHostFragment>()
-                    val controller = fragment.navController
-                    controller.addOnDestinationChangedListener { _, destination, _ ->
-                        topLevelDestinationId(destination).takeIf { it != 0 }
-                            ?.let { currentDestinationId = it }
-                    }
-                    navController = controller
-                    onContentBound(fragment)
+            FloatingGlassNavigationBar(
+                items = NAV_ITEMS,
+                selectedDestinationId = currentDestinationId,
+                onItemClick = { item -> navController?.let { onNavItemClick(it, item.destinationId) } },
+                backdrop = backdrop,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    } else {
+        NavigationSuiteScaffold(
+            navigationSuiteItems = {
+                NAV_ITEMS.forEach { navItem ->
+                    item(
+                        selected = currentDestinationId == navItem.destinationId,
+                        onClick = { navController?.let { onNavItemClick(it, navItem.destinationId) } },
+                        icon = {
+                            Icon(
+                                painterResource(navItem.iconRes),
+                                contentDescription = stringResource(navItem.descriptionRes),
+                            )
+                        },
+                        label = { Text(stringResource(navItem.labelRes)) },
+                        modifier = Modifier.testTag(navItem.testTag),
+                    )
                 }
+            },
+            layoutType = navigationSuiteType,
+        ) {
+            // NavigationSuiteScaffold already consumes the space its rail occupies, so padding the
+            // full system bars here resolves to exactly the sides the content still has to avoid.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(keyboard)),
+            ) {
+                NavHostContent(
+                    navController = navController,
+                    onNavControllerReady = { navController = it },
+                    onDestinationChanged = { currentDestinationId = it },
+                    onContentBound = onContentBound,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                )
             }
+        }
+    }
+}
+
+/** The Fragment NavHost plus the keyboard-reveal effect; shared by the bar and rail layouts. */
+@Composable
+private fun NavHostContent(
+    navController: NavController?,
+    onNavControllerReady: (NavController) -> Unit,
+    onDestinationChanged: (Int) -> Unit,
+    onContentBound: (NavHostFragment) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    KeepFocusedViewAboveKeyboard()
+    AndroidViewBinding(ContentMainBinding::inflate, modifier = modifier) {
+        // The update block runs on every recomposition; set up exactly once.
+        if (navController == null) {
+            val fragment = root.getFragment<NavHostFragment>()
+            val controller = fragment.navController
+            controller.addOnDestinationChangedListener { _, destination, _ ->
+                topLevelDestinationId(destination).takeIf { it != 0 }?.let(onDestinationChanged)
+            }
+            onNavControllerReady(controller)
+            onContentBound(fragment)
         }
     }
 }

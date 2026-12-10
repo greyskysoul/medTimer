@@ -17,13 +17,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,11 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -41,6 +49,8 @@ import com.futsch1.medtimer.core.datastore.PreferencesDataSource
 import com.futsch1.medtimer.core.domain.model.OverviewFilter
 import com.futsch1.medtimer.core.domain.model.ReminderType
 import com.futsch1.medtimer.core.ui.ScreenTestTags
+import com.futsch1.medtimer.core.ui.floatingNavBarInset
+import com.futsch1.medtimer.core.ui.component.GlassSurface
 import com.futsch1.medtimer.core.ui.list.SelectionListController
 import com.futsch1.medtimer.core.ui.preview.MedTimerPreview
 import com.futsch1.medtimer.core.ui.theme.MedTimerTheme
@@ -161,7 +171,15 @@ fun OverviewScreen(
     BackHandler(enabled = selection.isInSelectionMode) { selection.exitSelectionMode() }
 
     val title = "${stringResource(CoreUiR.string.tab_overview)} - ${rememberFormattedDate(state.day, "MMMMy")}"
-    Column(modifier.testTag(ScreenTestTags.OVERVIEW)) {
+    val colorScheme = MaterialTheme.colorScheme
+    val navInset = floatingNavBarInset()
+    val backdropGlow = colorScheme.primary.copy(alpha = if (colorScheme.surface.luminance() < 0.5f) 0.16f else 0.10f)
+    Column(
+        modifier
+            .fillMaxSize()
+            .overviewBackdrop(colorScheme.surface, colorScheme.surfaceContainerLow, backdropGlow)
+            .testTag(ScreenTestTags.OVERVIEW),
+    ) {
         OverviewTopBar(
             title = title,
             isInSelectionMode = selection.isInSelectionMode,
@@ -186,42 +204,50 @@ fun OverviewScreen(
             onEnableExactReminders = onEnableExactReminders,
         )
 
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= NAVIGATION_ROW_MIN_WIDTH) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                ) {
-                    OverviewWeekSelector(
-                        selectedDay = state.day,
-                        rangeEnd = state.simulatedThrough,
-                        onDaySelected = onDaySelected,
-                        modifier = Modifier.weight(1f),
-                    )
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth >= NAVIGATION_ROW_MIN_WIDTH) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    ) {
+                        OverviewWeekSelector(
+                            selectedDay = state.day,
+                            rangeEnd = state.simulatedThrough,
+                            onDaySelected = onDaySelected,
+                            modifier = Modifier.weight(1f),
+                        )
 
-                    OverviewFilterRow(
-                        activeFilters = state.activeFilters,
-                        onToggleFilter = onToggleFilter,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-            } else {
-                Column {
-                    OverviewWeekSelector(
-                        selectedDay = state.day,
-                        rangeEnd = state.simulatedThrough,
-                        onDaySelected = onDaySelected,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                        OverviewFilterRow(
+                            activeFilters = state.activeFilters,
+                            onToggleFilter = onToggleFilter,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                } else {
+                    Column {
+                        OverviewWeekSelector(
+                            selectedDay = state.day,
+                            rangeEnd = state.simulatedThrough,
+                            onDaySelected = onDaySelected,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
-                    OverviewFilterRow(
-                        activeFilters = state.activeFilters,
-                        onToggleFilter = onToggleFilter,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 4.dp),
-                    )
+                        OverviewFilterRow(
+                            activeFilters = state.activeFilters,
+                            onToggleFilter = onToggleFilter,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(vertical = 4.dp),
+                        )
+                    }
                 }
             }
         }
@@ -279,7 +305,7 @@ fun OverviewScreen(
                     onClick = onLogManualDose,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(16.dp)
+                        .padding(end = 16.dp, bottom = 16.dp + navInset)
                         .testTag(OverviewTestTags.LOG_MANUAL_DOSE),
                     icon = { Icon(painterResource(CoreUiR.drawable.capsule), contentDescription = null) },
                     text = { Text(stringResource(CoreUiR.string.log_additional_dose), maxLines = 2) },
@@ -287,6 +313,18 @@ fun OverviewScreen(
             }
         }
     }
+}
+
+/** Soft tinted backdrop that gives the translucent glass surfaces something to read through. */
+private fun Modifier.overviewBackdrop(surface: Color, surfaceLow: Color, glow: Color): Modifier = drawBehind {
+    drawRect(Brush.verticalGradient(listOf(surface, surfaceLow), endY = size.height))
+    val glowCenter = Offset(size.width * 0.85f, size.height * 0.04f)
+    val glowRadius = size.width * 0.9f
+    drawCircle(
+        brush = Brush.radialGradient(listOf(glow, Color.Transparent), center = glowCenter, radius = glowRadius),
+        radius = glowRadius,
+        center = glowCenter,
+    )
 }
 
 private val PREVIEW_TIME: Instant = LocalDate.of(2026, 5, 28).atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant()
